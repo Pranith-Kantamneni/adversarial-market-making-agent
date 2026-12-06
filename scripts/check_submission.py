@@ -6,7 +6,7 @@ import subprocess
 import sys
 
 ROOT = Path(__file__).resolve().parents[1]
-REQUIRED = ["README.md", "SUBMISSION.md", "Dockerfile", "Makefile", "AI_LOG.md", "DEFENSE.md", "RUBRIC_SCORECARD.md"]
+REQUIRED = ["README.md", "SUBMISSION.md", "Dockerfile", "Makefile", "AI_LOG.md", "DEFENSE.md", "RUBRIC_SCORECARD.md", "src", "tests"]
 SECTIONS = [f"## {i}." for i in range(1, 9)]
 
 
@@ -21,6 +21,13 @@ def main() -> int:
         failures.append("dependency is not exactly pinned")
     if any(section not in submission for section in SECTIONS):
         failures.append("submission schema is incomplete")
+    test_run = subprocess.run([sys.executable, "-m", "pytest", "-q"], cwd=ROOT, capture_output=True, text=True)
+    if test_run.returncode:
+        failures.append("pytest is not green")
+        print(test_run.stdout + test_run.stderr)
+    clean = subprocess.run(["git", "status", "--porcelain"], cwd=ROOT, capture_output=True, text=True).stdout.strip()
+    if clean:
+        failures.append("working tree is not clean")
     sha = subprocess.run(["git", "rev-parse", "HEAD"], cwd=ROOT, capture_output=True, text=True).stdout.strip()
     print(f"commit SHA: {sha}")
     if failures:
@@ -33,4 +40,3 @@ def main() -> int:
 
 if __name__ == "__main__":
     sys.exit(main())
-

@@ -14,4 +14,7 @@ class StrategyConfig:
     learning_rate: float = 0.05
     cooldown_ticks: int = 3
     max_quote_size: int = 8
-
+    use_inventory_skew: bool = True
+    use_microprice: bool = True
+    use_toxicity: bool = True
+    use_learning: bool = True

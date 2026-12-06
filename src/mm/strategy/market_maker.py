@@ -32,10 +32,15 @@ class AdaptiveMarketMaker:
     def on_tick(self, state: MarketState) -> list[Order]:
         if state.best_bid is None or state.best_ask is None or state.best_bid >= state.best_ask:
             return []
-        mid = (state.best_bid + state.best_ask) / 2.0
+        midpoint = (state.best_bid + state.best_ask) / 2.0
+        if self.config.use_microprice:
+            total_size = max(1, state.bid_size + state.ask_size)
+            mid = (state.best_ask * state.bid_size + state.best_bid * state.ask_size) / total_size
+        else:
+            mid = midpoint
         signed_flow = 1 if state.last_trade_price is not None and state.last_trade_price >= mid else -1
         self.signals.update(mid, signed_flow)
-        toxicity = self.signals.toxicity(state.bid_size, state.ask_size)
+        toxicity = self.signals.toxicity(state.bid_size, state.ask_size) if self.config.use_toxicity else 0.0
         self._recent_toxicity.append(toxicity)
         threshold = self._quantile(self._recent_toxicity, self.config.toxicity_quantile)
         if self._cooldown:
@@ -45,8 +50,10 @@ class AdaptiveMarketMaker:
             self._cooldown = self.config.cooldown_ticks
             return self._one_sided_quote(state, mid, toxicity)
         sigma = max(self.config.tick_size, self.signals.volatility)
-        reservation = mid - self.inventory * self.config.inventory_aversion * sigma * sigma
-        half = self.config.base_half_spread + int(round(sigma + self._spread_adjustment + toxicity))
+        inventory_term = self.inventory * self.config.inventory_aversion * sigma * sigma if self.config.use_inventory_skew else 0.0
+        reservation = mid - inventory_term
+        learning_term = self._spread_adjustment if self.config.use_learning else 0.0
+        half = self.config.base_half_spread + int(round(sigma + learning_term + toxicity))
         bid = min(state.best_ask - self.config.tick_size, int(reservation - half))
         ask = max(state.best_bid + self.config.tick_size, int(reservation + half))
         if bid <= 0 or ask <= bid:
@@ -69,7 +76,8 @@ class AdaptiveMarketMaker:
     def learn_markout(self, markout: float) -> None:
         self.signals.add_markout(markout)
         bounded = max(-1.0, min(1.0, markout / max(1.0, self.config.base_half_spread)))
-        self._spread_adjustment = max(-2.0, min(4.0, self._spread_adjustment + self.config.learning_rate * bounded))
+        if self.config.use_learning:
+            self._spread_adjustment = max(-2.0, min(4.0, self._spread_adjustment + self.config.learning_rate * bounded))
 
     def _order(self, side: OrderSide, price: int, quantity: int, timestamp: int) -> Order:
         order = Order(self._next_order_id, self.trader_id, side, price, quantity, timestamp)
