@@ -48,7 +48,7 @@ class LimitOrderBook:
                 resting = queue[0]
                 qty = min(incoming, resting.remaining)
                 fills.append(Fill(resting.order.order_id, order.order_id, best_price, qty,
-                                  resting.order.trader_id, order.trader_id, order.timestamp))
+                                  resting.order.trader_id, order.trader_id, order.timestamp, resting.order.side))
                 incoming -= qty
                 resting.remaining -= qty
                 if resting.remaining == 0:
@@ -90,4 +90,3 @@ class LimitOrderBook:
     def assert_uncrossed(self) -> None:
         if self.best_bid is not None and self.best_ask is not None:
             assert self.best_bid < self.best_ask
-

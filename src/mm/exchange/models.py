@@ -39,4 +39,4 @@ class Fill:
     maker_trader_id: str
     taker_trader_id: str
     timestamp: int
-
+    maker_side: OrderSide
