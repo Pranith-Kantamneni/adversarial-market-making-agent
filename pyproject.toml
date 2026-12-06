@@ -1,0 +1,17 @@
+[build-system]
+requires = ["setuptools==75.6.0"]
+build-backend = "setuptools.build_meta"
+
+[project]
+name = "adversarial-market-making-agent"
+version = "0.1.0"
+requires-python = ">=3.11,<3.12"
+dependencies = ["numpy==2.2.1"]
+
+[project.optional-dependencies]
+test = ["pytest==8.3.4", "hypothesis==6.122.3"]
+
+[tool.pytest.ini_options]
+testpaths = ["tests"]
+pythonpath = ["src"]
+
